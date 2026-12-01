@@ -14,6 +14,7 @@ MODULES = (
         ("candidates", "候选池", "/data/strategy", "strategy", "path"),
         ("signals", "盘中确认", "/intraday", "intraday", "query"),
         ("quotes", "实时行情", "/realtime", "realtime", ""),
+        ("self_watch", "自选监控", "/realtime/watchlist", "realtime", ""),
         ("evidence", "行情证据", "/market-evidence", "intraday", ""),
     )),
     ("market", "市场复盘", "chart-no-axes-combined", (

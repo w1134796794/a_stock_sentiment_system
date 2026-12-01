@@ -5013,3 +5013,5 @@ app.include_router(create_readonly_router())
 
 from web.data_query_router import data_query_router
 app.include_router(data_query_router(templates))
+from web.self_watch_router import self_watch_router
+app.include_router(self_watch_router(templates))

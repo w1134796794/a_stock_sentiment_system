@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}自选监控 · A股短线系统{% endblock %}
+{% block page_title %}自选监控{% endblock %}
+{% block page_subtitle %}<div class="text-xs text-slate-400">共享自选名单 · 仅提醒 · 不自动交易</div>{% endblock %}
+{% block content %}
+<style>
+.watch-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid #334155;flex-wrap:wrap}
+.watch-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:20px 0}.watch-form label{display:grid;gap:6px;font-size:12px;color:#94a3b8}
+.watch-form input{background:#111827;border:1px solid #475569;border-radius:4px;color:#f1f5f9;padding:9px 12px;width:180px;max-width:100%}
+.watch-icon{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #475569;border-radius:4px;flex-shrink:0}.watch-icon:hover{background:#1e293b}.watch-icon svg{width:16px;height:16px}
+.watch-scroll{overflow:auto} .watch-table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}.watch-table th{color:#94a3b8;font-weight:400;text-align:left}.watch-table td,.watch-table th{padding:14px 12px;border-bottom:1px solid #253247}.watch-table td.reason{white-space:normal;min-width:180px;max-width:360px}
+.watch-status{color:#94a3b8}.watch-status[data-state=strong]{color:#f87171}.watch-status[data-state=observe]{color:#38bdf8}.watch-status[data-state=stale]{color:#fbbf24}
+.watch-table td:first-child,.watch-table th:first-child{position:sticky;left:0;z-index:1;background:#020617;min-width:130px;max-width:180px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){.watch-form label{flex:1;min-width:120px}.watch-form input{width:100%}.watch-head{align-items:start}}
+</style>
+<div class="watch-head"><div><strong id="watch-count">自选名单 0 / 20</strong><span id="watch-session" class="text-xs text-slate-400 ml-4"></span></div><button id="watch-refresh" class="watch-icon" title="刷新" aria-label="刷新"><i data-lucide="refresh-cw"></i></button></div>
+{% if request.state.is_admin %}
+<form class="watch-form" id="watch-add"><label>股票代码<input id="watch-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="600000"></label><label>股票名称<input id="watch-name" maxlength="32" placeholder="可选"></label><button type="submit" class="watch-icon text-emerald-300" title="添加自选" aria-label="添加自选"><i data-lucide="plus"></i></button></form>
+{% endif %}
+<p id="watch-error" role="alert" class="text-sm text-amber-300 my-3"></p>
+<div class="watch-scroll"><table class="watch-table"><thead><tr><th>股票</th><th>状态</th><th>观察价</th><th>VWAP</th><th>突破参考</th><th>接收时间</th><th>判定</th><th>消息</th>{% if request.state.is_admin %}<th>操作</th>{% endif %}</tr></thead><tbody id="watch-rows"></tbody></table></div>
+<div class="watch-head mt-6"><strong class="text-sm">最近预警</strong><span class="text-xs text-slate-500">最多保留200条</span></div>
+<div class="watch-scroll"><table class="watch-table"><thead><tr><th>股票代码</th><th>触发时间</th><th>发送状态</th></tr></thead><tbody id="watch-alerts"></tbody></table></div>
+<script src="/static/self-watch.js" defer></script>
+{% endblock %}

@@ -265,7 +265,18 @@ class StrategyRuntime:
             raise RuntimeError("已有独立策略进程持有任务锁")
         self._lease = lease
         subscription = None
+        from threading import Event, Thread
+        from core.realtime.self_watch import SelfWatchRuntime
+        watch_stop = Event()
+        watch_thread = None
         try:
+            if not once:
+                monitor = SelfWatchRuntime(backend=self.backend, notifications=self.notifications,
+                    clock=self.clock, owner=lambda: not watch_stop.is_set()
+                        and not self.stop_event.is_set() and lease.is_owner())
+                watch_thread = Thread(target=monitor.run, args=(watch_stop,),
+                                      name="self-watch-monitor", daemon=True)
+                watch_thread.start()
             if self.notifications:
                 from core.notifications.outbox import RealtimeNotificationOutbox
                 self.outbox = RealtimeNotificationOutbox(self.ledger)
@@ -298,6 +309,9 @@ class StrategyRuntime:
                 else:
                     self.stop_event.wait(1)
         finally:
+            watch_stop.set()
+            if watch_thread:
+                watch_thread.join(timeout=10)
             if subscription:
                 subscription.close()
             if self.outbox:

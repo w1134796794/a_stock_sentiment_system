@@ -53,6 +53,8 @@ class EltdxQuoteCollector:
         self.journal = MarketJournal(clock=self.clock)
         self.quote_cache = RealtimeQuoteCache(journal=self.journal)
         self.plans = DailyCollectionPlan(backend=self.quote_cache.backend)
+        from core.realtime.self_watch import SelfWatchStore
+        self.self_watches = SelfWatchStore()
         if require_shared and self.quote_cache.storage != "redis":
             raise RuntimeError("独立eltdx采集器必须配置可用的 REDIS_URL")
         if MARKET_DATA_NODE_ROLE == "server" and self.quote_cache.storage != "redis":
@@ -113,10 +115,15 @@ class EltdxQuoteCollector:
     def targets(self, *, minutes_only: bool = False) -> list[str]:
         date = self.clock().strftime("%Y%m%d")
         plan = self.plans.load(date)
-        if not plan:
-            return list(self.fixed_codes)  # Explicit CLI diagnostics only; never expand from stale watchlists.
-        codes = [row["code"] for row in plan["rows"]]
-        if not minutes_only and plan.get("sector_confirmation_mode", "breadth_required") == "breadth_required":
+        # Explicit live subscriptions do not alter the frozen production plan.
+        watches = getattr(self, "self_watches", None)
+        try:
+            codes = [r["code"] for r in watches.rows() if r["enabled"]] if watches else []
+        except Exception:
+            logger.exception("Self-watch subscription unavailable; frozen production plan unchanged")
+            codes = []
+        codes.extend([row["code"] for row in plan["rows"]] if plan else self.fixed_codes)
+        if plan and not minutes_only and plan.get("sector_confirmation_mode", "breadth_required") == "breadth_required":
             codes.extend(c for sector in plan["sectors"] for c in sector["members"])
         return RealtimeWatchlistRepository.normalize(codes)
 
