@@ -11,6 +11,7 @@ import sqlite3
 
 from core.realtime.trading_session import shanghai_now, realtime_session_status
 from core.realtime.models import parse_quote_datetime
+from core.realtime.stock_names import stock_name
 
 
 def source_time(quote):
@@ -55,7 +56,11 @@ class SelfWatchStore:
         if not self.path.exists():
             return []
         with closing(self.connect()) as c:
-            return [dict(r) for r in c.execute("SELECT * FROM watches ORDER BY added_at,code")]
+            rows = [dict(r) for r in c.execute("SELECT * FROM watches ORDER BY added_at,code")]
+        for row in rows:
+            if not row["name"] or row["name"] == row["code"]:
+                row["name"] = stock_name(row["code"]) or row["code"]
+        return rows
 
     def put(self, code, name="", *, enabled=True, notify=True):
         if not re.fullmatch(r"(?:00|30|60|68|43|83|87|92)\d{4}", str(code)):
@@ -68,6 +73,8 @@ class SelfWatchStore:
         with closing(self.connect()) as c, c:
             c.execute("BEGIN IMMEDIATE")
             prior = c.execute("SELECT * FROM watches WHERE code=?", (code,)).fetchone()
+            if not name or name == code:
+                name = (prior["name"] if prior and prior["name"] != code else "") or stock_name(code)
             if prior is None and c.execute("SELECT count(*) FROM watches").fetchone()[0] >= 20:
                 raise ValueError("最多添加20只自选股")
             added = prior["added_at"] if prior and prior["enabled"] == enabled else shanghai_now().isoformat()
@@ -193,6 +200,8 @@ class SelfWatchRuntime:
         quotes = self.quotes.read_batch([r["code"] for r in rows if r["enabled"]])
         for watch in rows:
             quote = quotes.get(watch["code"], {})
+            if watch["name"] == watch["code"]:
+                watch["name"] = str(quote.get("name") or watch["code"])
             value = assess_watch(watch, quote, self.quotes.read_ticks(watch["code"], now.strftime("%Y%m%d")), now)
             previous = self.store.state(watch["code"])
             if str(previous.get("evaluated_at", ""))[:10] != now.date().isoformat() or previous.get("evaluated_at", "") < watch["added_at"]:

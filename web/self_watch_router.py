@@ -59,6 +59,15 @@ def self_watch_router(templates, store=None):
         return {"ok": True, "rows": rows, "alerts": store.alerts(), "session": session,
                 "execution_allowed": False, "limit": 20}
 
+    @router.get("/api/realtime/watchlist/name/{code}")
+    def name(request: Request, code: str):
+        authorize(request)
+        import re
+        from core.realtime.stock_names import stock_name
+        if not re.fullmatch(r"(?:00|30|60|68|43|83|87|92)\d{4}", code):
+            raise HTTPException(400, "请输入有效的六位A股代码")
+        return {"ok": True, "code": code, "name": stock_name(code)}
+
     @router.put("/api/realtime/watchlist")
     def put(request: Request, value: WatchInput):
         authorize(request, write=True)

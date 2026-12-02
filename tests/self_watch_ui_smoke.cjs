@@ -25,6 +25,9 @@ const folder = path.join(root, 'outputs/self-watch-ui');
       const rows = [{code:'600000',name:'<img src=x onerror=alert(1)>',enabled:1,notify:1,assessment:{status:'strong',last_price:10.05,vwap:9.99,breakout_price:10.03,quote_at:'2026-12-01T10:00:00+08:00',reason:'UI fixture: snapshot warning'}}];
       await page.route('**/api/realtime/watchlist**', async route => {
         const req = route.request();
+        if (req.url().includes('/name/')) {
+          await route.fulfill({json:{ok:true,name:'Resolved stock'}});return;
+        }
         if (req.method() !== 'GET') {
           assert.equal(req.headers()['x-requested-with'],'XMLHttpRequest');
           mutations.push({method:req.method(),body:req.postDataJSON()});
@@ -43,7 +46,9 @@ const folder = path.join(root, 'outputs/self-watch-ui');
       assert.equal(await page.locator('#watch-rows img').count(),0);
       assert.equal(await page.locator('#watch-add').count(),role === 'admin' ? 1 : 0);
       if (role === 'admin') {
-        await page.fill('#watch-code','600001');await page.fill('#watch-name','UI stock');
+        await page.fill('#watch-code','600001');
+        await page.waitForFunction(() => document.querySelector('#watch-name').value === 'Resolved stock');
+        await page.fill('#watch-name','UI stock');
         await page.click('#watch-add button');
         await page.waitForFunction(() => document.querySelector('#watch-count').textContent.includes('2 / 20'));
         await page.locator('[data-code="600001"][data-action="toggle"]').click();

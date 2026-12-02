@@ -40,6 +40,21 @@
     if (rows.some(r => r.code === code)) {byId('watch-error').textContent='该股票已在名单中';return;}
     await mutate('/api/realtime/watchlist','PUT',{code,name:byId('watch-name').value.trim()});
   });
+  let automaticName = '', nameRequest = 0;
+  byId('watch-code')?.addEventListener('input', async () => {
+    const request = ++nameRequest, input = byId('watch-name');
+    if (input.value === automaticName) input.value = '';
+    automaticName = '';
+    const code = byId('watch-code').value.trim();
+    if (!/^[0-9]{6}$/.test(code)) return;
+    try {
+      const data = await api(`/api/realtime/watchlist/name/${code}`);
+      if (request === nameRequest && !input.value.trim()) {
+        automaticName = data.name || ''; input.value = automaticName;
+        input.placeholder = data.name ? '可选' : '本地未找到，可手动填写';
+      }
+    } catch (_) { /* Optional name lookup must not prevent subscribing. */ }
+  });
   byId('watch-rows').addEventListener('click', e => {
     const control = e.target.closest('[data-action]'); if (!control) return;
     const row = rows.find(r => r.code === control.dataset.code); if (!row) return;

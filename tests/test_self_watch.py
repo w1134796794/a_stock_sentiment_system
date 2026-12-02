@@ -194,3 +194,31 @@ def test_router_auth_roles_and_csrf(tmp_path):
     data = client.get(url, headers={"test-role":"viewer"}).json()
     assert data["rows"][0]["code"] == "600000" and data["execution_allowed"] is False
     assert client.delete(url+"/600000",headers=admin).status_code == 200
+
+
+def test_local_name_index_refreshes_and_missing_file_is_safe(tmp_path):
+    from core.realtime.stock_names import stock_name
+    assert stock_name("600000", tmp_path) == ""
+    folder = tmp_path / "market"
+    folder.mkdir()
+    basic = folder / "stock_basic.csv"
+    basic.write_text("ts_code,symbol,name\n600000.SH,600000,浦发银行\n", encoding="utf-8-sig")
+    assert stock_name("600000", tmp_path) == "浦发银行"
+    basic.write_text("ts_code,name\n600000.SH,更新名称\n002242.SZ,九阳股份\n", encoding="utf-8")
+    assert stock_name("600000", tmp_path) == "更新名称"
+    assert stock_name("002242", tmp_path) == "九阳股份"
+    assert stock_name("600001", tmp_path) == ""
+
+
+def test_existing_code_only_names_and_new_subscriptions_resolve(tmp_path, monkeypatch):
+    store = SelfWatchStore(tmp_path/"watch.sqlite")
+    monkeypatch.setattr("core.realtime.self_watch.stock_name", lambda code: "")
+    store.put("002242")
+    monkeypatch.setattr("core.realtime.self_watch.stock_name", lambda code: {"002242":"九阳股份", "600410":"华胜天成"}.get(code, ""))
+    assert store.rows()[0]["name"] == "九阳股份"
+    store.put("600410")
+    assert next(r for r in store.rows() if r["code"] == "600410")["name"] == "华胜天成"
+    store.put("600410", "自定义名称")
+    store.put("600410", "", notify=False)
+    row = next(r for r in store.rows() if r["code"] == "600410")
+    assert row["name"] == "自定义名称" and not row["notify"]
